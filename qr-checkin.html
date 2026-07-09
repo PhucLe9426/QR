@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Check-in khách mời - Quét QR</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<style>
+  :root {
+    --primary: #1a56db;
+    --primary-dark: #1e3a8a;
+    --success: #16a34a;
+    --error: #dc2626;
+    --warning: #d97706;
+    --bg: #0f172a;
+    --card: #ffffff;
+    --text-dim: #64748b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(180deg, var(--bg) 0%, #1e293b 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 16px;
+    color: #fff;
+  }
+  header {
+    text-align: center;
+    padding: 12px 0 20px;
+  }
+  header h1 {
+    font-size: 20px;
+    font-weight: 700;
+  }
+  header p {
+    font-size: 13px;
+    color: #94a3b8;
+    margin-top: 4px;
+  }
+
+  .config-bar {
+    width: 100%;
+    max-width: 420px;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 12px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+  }
+  .config-bar label {
+    font-size: 11px;
+    color: #94a3b8;
+    display: block;
+    margin-bottom: 4px;
+  }
+  .config-bar input {
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(0,0,0,0.25);
+    color: #fff;
+    font-size: 13px;
+    outline: none;
+  }
+  .config-bar input:focus { border-color: var(--primary); }
+
+  .scanner-card {
+    width: 100%;
+    max-width: 420px;
+    background: var(--card);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 10px 40px rgba(0,0,0,0.4);
+  }
+  #reader {
+    width: 100% !important;
+    background: #000;
+  }
+  #reader video { border-radius: 0; }
+
+  .controls {
+    display: flex;
+    gap: 8px;
+    padding: 14px;
+    background: #f8fafc;
+  }
+  .btn {
+    flex: 1;
+    padding: 12px;
+    border-radius: 10px;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn:active { opacity: 0.7; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-secondary { background: #e2e8f0; color: #1e293b; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .manual-entry {
+    padding: 0 14px 14px;
+    background: #f8fafc;
+    display: flex;
+    gap: 8px;
+  }
+  .manual-entry input {
+    flex: 1;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    font-size: 14px;
+  }
+
+  .result {
+    width: 100%;
+    max-width: 420px;
+    margin-top: 16px;
+    border-radius: 18px;
+    padding: 20px;
+    display: none;
+    animation: slideIn 0.25s ease-out;
+  }
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateY(-10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .result.show { display: block; }
+  .result.success { background: #dcfce7; border: 1px solid #86efac; }
+  .result.error { background: #fee2e2; border: 1px solid #fca5a5; }
+  .result.warning { background: #fef3c7; border: 1px solid #fcd34d; }
+  .result.loading { background: #e0e7ff; border: 1px solid #a5b4fc; }
+
+  .result-icon {
+    font-size: 40px;
+    text-align: center;
+    margin-bottom: 8px;
+  }
+  .result-title {
+    font-size: 17px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 12px;
+  }
+  .result.success .result-title { color: #166534; }
+  .result.error .result-title { color: #991b1b; }
+  .result.warning .result-title { color: #92400e; }
+  .result.loading .result-title { color: #3730a3; }
+
+  .info-row {
+    display: flex;
+    justify-content: space-between;
+    padding: 8px 0;
+    border-bottom: 1px solid rgba(0,0,0,0.06);
+    font-size: 14px;
+  }
+  .info-row:last-child { border-bottom: none; }
+  .info-label { color: #475569; }
+  .info-value { font-weight: 600; color: #0f172a; }
+
+  .history {
+    width: 100%;
+    max-width: 420px;
+    margin-top: 20px;
+  }
+  .history h3 {
+    font-size: 13px;
+    color: #94a3b8;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  .history-item {
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 12px;
+    background: rgba(255,255,255,0.06);
+    border-radius: 10px;
+    margin-bottom: 6px;
+    font-size: 13px;
+  }
+  .history-item .name { font-weight: 600; }
+  .history-item .time { color: #94a3b8; }
+  .history-item.ok { border-left: 3px solid var(--success); }
+  .history-item.fail { border-left: 3px solid var(--error); }
+
+  .spinner {
+    width: 32px;
+    height: 32px;
+    border: 3px solid rgba(55,48,163,0.2);
+    border-top-color: #3730a3;
+    border-radius: 50%;
+    margin: 0 auto 10px;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📷 Check-in khách mời</h1>
+  <p>Đưa mã QR vào khung hình để quét</p>
+</header>
+
+<div class="config-bar">
+  <label for="webhookUrl">Webhook URL n8n (check-in)</label>
+  <input type="text" id="webhookUrl" placeholder="https://your-n8n.app/webhook/checkin" />
+</div>
+
+<div class="scanner-card">
+  <div id="reader"></div>
+  <div class="controls">
+    <button class="btn btn-primary" id="startBtn">▶️ Bắt đầu quét</button>
+    <button class="btn btn-secondary" id="stopBtn" disabled>⏹ Dừng</button>
+  </div>
+  <div class="manual-entry">
+    <input type="text" id="manualId" placeholder="Nhập SĐT khách (khi quên QR)" inputmode="tel" />
+    <button class="btn btn-primary" style="flex:0 0 auto; padding:10px 16px;" id="manualBtn">Gửi</button>
+  </div>
+</div>
+
+<div class="result" id="result">
+  <div class="result-icon" id="resultIcon"></div>
+  <div class="result-title" id="resultTitle"></div>
+  <div id="resultBody"></div>
+</div>
+
+<div class="history">
+  <h3>Lịch sử quét gần đây</h3>
+  <div id="historyList"></div>
+</div>
+
+<script>
+let html5QrCode = null;
+let isScanning = false;
+let lastScannedId = null;
+let lastScanTime = 0;
+const history = [];
+
+const resultEl = document.getElementById('result');
+const resultIcon = document.getElementById('resultIcon');
+const resultTitle = document.getElementById('resultTitle');
+const resultBody = document.getElementById('resultBody');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const webhookInput = document.getElementById('webhookUrl');
+const historyList = document.getElementById('historyList');
+
+// Ghi nhớ webhook URL đã nhập (trong phiên làm việc)
+webhookInput.value = window.__lastWebhook || '';
+webhookInput.addEventListener('input', () => { window.__lastWebhook = webhookInput.value; });
+
+function showLoading() {
+  resultEl.className = 'result show loading';
+  resultIcon.innerHTML = '<div class="spinner"></div>';
+  resultTitle.textContent = 'Đang kiểm tra...';
+  resultBody.innerHTML = '';
+}
+
+function showResult(type, icon, title, rows) {
+  resultEl.className = 'result show ' + type;
+  resultIcon.textContent = icon;
+  resultTitle.textContent = title;
+  resultBody.innerHTML = rows.map(r =>
+    `<div class="info-row"><span class="info-label">${r[0]}</span><span class="info-value">${r[1]}</span></div>`
+  ).join('');
+}
+
+function addHistory(name, guestId, ok, timeStr) {
+  history.unshift({ name, guestId, ok, timeStr });
+  if (history.length > 8) history.pop();
+  historyList.innerHTML = history.map(h =>
+    `<div class="history-item ${h.ok ? 'ok' : 'fail'}">
+      <span class="name">${h.ok ? '✅' : '❌'} ${h.name}</span>
+      <span class="time">${h.timeStr}</span>
+    </div>`
+  ).join('');
+}
+
+async function sendCheckin(guestId) {
+  const url = webhookInput.value.trim();
+  if (!url) {
+    showResult('error', '⚠️', 'Chưa cấu hình Webhook URL', [
+      ['Hành động', 'Nhập URL webhook n8n ở phía trên']
+    ]);
+    return;
+  }
+
+  showLoading();
+
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ identifier: guestId })
+    });
+
+    let data;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = null;
+    }
+
+    const nowStr = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+
+    if (!res.ok || !data) {
+      showResult('error', '❌', 'Lỗi kết nối', [
+        ['Guest ID', guestId],
+        ['Chi tiết', 'Không nhận được phản hồi hợp lệ từ hệ thống']
+      ]);
+      addHistory(guestId, guestId, false, nowStr);
+      return;
+    }
+
+    if (data.success === false && data.alreadyCheckedIn) {
+      showResult('warning', '⚠️', 'Khách đã check-in trước đó', [
+        ['Họ tên', data.name || '—'],
+        ['Guest ID', guestId],
+        ['Check-in lúc', data.time || '—']
+      ]);
+      addHistory(data.name || guestId, guestId, false, nowStr);
+      return;
+    }
+
+    if (data.success === false) {
+      showResult('error', '❌', data.message || 'Không tìm thấy khách mời', [
+        ['Guest ID', guestId]
+      ]);
+      addHistory(guestId, guestId, false, nowStr);
+      return;
+    }
+
+    // success
+    showResult('success', '✅', 'Check-in thành công', [
+      ['Họ tên', data.name || '—'],
+      ['Công ty', data.company || '—'],
+      ['Thời gian', data.time || nowStr]
+    ]);
+    addHistory(data.name || guestId, guestId, true, nowStr);
+
+  } catch (err) {
+    showResult('error', '❌', 'Không gọi được webhook', [
+      ['Guest ID', guestId],
+      ['Chi tiết', 'Kiểm tra URL hoặc kết nối mạng']
+    ]);
+  }
+}
+
+function onScanSuccess(decodedText) {
+  const now = Date.now();
+  // chống quét trùng liên tục cùng 1 mã trong 3 giây
+  if (decodedText === lastScannedId && now - lastScanTime < 3000) return;
+  lastScannedId = decodedText;
+  lastScanTime = now;
+
+  if (navigator.vibrate) navigator.vibrate(100);
+  sendCheckin(decodedText.trim());
+}
+
+async function startScanning() {
+  if (isScanning) return;
+  html5QrCode = new Html5Qrcode("reader");
+  try {
+    await html5QrCode.start(
+      { facingMode: "environment" },
+      { fps: 10, qrbox: { width: 240, height: 240 } },
+      onScanSuccess,
+      () => {} // bỏ qua lỗi decode liên tục khi không có QR trong khung hình
+    );
+    isScanning = true;
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+  } catch (err) {
+    showResult('error', '⚠️', 'Không truy cập được camera', [
+      ['Chi tiết', 'Vui lòng cấp quyền camera cho trình duyệt']
+    ]);
+  }
+}
+
+async function stopScanning() {
+  if (!isScanning || !html5QrCode) return;
+  await html5QrCode.stop();
+  html5QrCode.clear();
+  isScanning = false;
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+}
+
+startBtn.addEventListener('click', startScanning);
+stopBtn.addEventListener('click', stopScanning);
+
+document.getElementById('manualBtn').addEventListener('click', () => {
+  const val = document.getElementById('manualId').value.trim();
+  if (val) {
+    sendCheckin(val);
+    document.getElementById('manualId').value = '';
+  }
+});
+document.getElementById('manualId').addEventListener('keypress', (e) => {
+  if (e.key === 'Enter') document.getElementById('manualBtn').click();
+});
+</script>
+
+</body>
+</html>
